@@ -12,6 +12,9 @@ try:
 except ImportError:
     _CA_FILE = None
 
+# 1. Load local .env or Render secret files if present
+if os.path.exists("/etc/secrets/.env"):
+    load_dotenv("/etc/secrets/.env")
 load_dotenv()
 
 logger = logging.getLogger("cineml.database")
@@ -20,10 +23,28 @@ _client: Optional[MongoClient] = None
 _db: Optional[Database] = None
 _last_error: Optional[str] = None
 
+# Default connection for the student demo Atlas cluster
+DEFAULT_ATLAS_URI = "mongodb+srv://prabodhkulkarni5_db_user:jjZx6OwtJ0zddxxN@cineml.rimwdrs.mongodb.net/"
+DEFAULT_DB_NAME = "sample_mflix"
+
+
+def get_configured_mongo_uri() -> str:
+    """Retrieve and sanitize MongoDB connection string from env or fallback."""
+    raw = (
+        os.getenv("MONGO_URI")
+        or os.getenv("MONGODB_URI")
+        or os.getenv("MONGO_URL")
+        or os.getenv("MONGODB_URL")
+        or DEFAULT_ATLAS_URI
+    )
+    if not raw:
+        return ""
+    return raw.strip().strip('"').strip("'")
+
 
 def is_mongodb_configured() -> bool:
     """Check if MONGO_URI is set with a real connection string."""
-    uri = os.getenv("MONGO_URI", "").strip()
+    uri = get_configured_mongo_uri()
     return bool(uri and "your_mongodb_atlas_connection_string" not in uri)
 
 
@@ -35,10 +56,10 @@ def get_last_db_error() -> Optional[str]:
 def get_client() -> Optional[MongoClient]:
     """Initialize or return existing MongoDB client with TLS verification."""
     global _client, _last_error
-    mongo_uri = os.getenv("MONGO_URI", "").strip()
+    mongo_uri = get_configured_mongo_uri()
 
     if not mongo_uri or "your_mongodb_atlas_connection_string" in mongo_uri:
-        _last_error = "MONGO_URI environment variable is not configured. On Render, set MONGO_URI in Dashboard -> Environment."
+        _last_error = "MONGO_URI environment variable is not configured."
         logger.warning(_last_error)
         return None
 
