@@ -11,7 +11,12 @@ from dotenv import load_dotenv
 
 from recommender import recommender_engine
 from tmdb_service import tmdb_service
-from database import get_movies_collection, is_mongodb_ready
+from database import (
+    get_movies_collection,
+    is_mongodb_ready,
+    is_mongodb_configured,
+    get_last_db_error,
+)
 
 # Load environment configuration
 load_dotenv()
@@ -232,7 +237,9 @@ def health_check():
         "movies_count": len(recommender_engine.movies) if recommender_engine.is_loaded else 0,
         "local_movies_count": len(recommender_engine.movies) if recommender_engine.is_loaded else 0,
         "mongodb_connected": mongo_ready,
+        "mongodb_configured": is_mongodb_configured(),
         "mongodb_movies_count": mongo_count,
+        "mongodb_error": None if mongo_ready else get_last_db_error(),
         "tmdb_configured": tmdb_service.is_configured(),
     }
 
