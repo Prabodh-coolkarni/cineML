@@ -9,3 +9,7 @@ services:
         value: mongodb+srv://prabodhkulkarni5_db_user:jjZx6OwtJ0zddxxN@cineml.rimwdrs.mongodb.net/
       - key: MONGO_DB_NAME
         value: sample_mflix
+      - key: TMDB_API_KEY
+        value: 3f6e56d3b28581d3bf040515a6c2274f
+      - key: TMDB_ACCESS_TOKEN
+        value: eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIzZjZlNTZkM2IyODU4MWQzYmYwNDA1MTVhNmMyMjc0ZiIsIm5iZiI6MTc5MjMyOTM1My43MDEsInN1YiI6IjZhZDRjNjg5YjlkNjNlMzU4NTNkYWQ1OCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.XGldjGpNo1t5eurqYHjZ8RlVSAgVz7oiU9qKygXNbVQ

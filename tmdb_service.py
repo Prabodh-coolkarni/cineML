@@ -6,10 +6,18 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from dotenv import load_dotenv
 
-# Load .env variables
+# Load .env variables (including Render secret files if present)
+if os.path.exists("/etc/secrets/.env"):
+    load_dotenv("/etc/secrets/.env")
 load_dotenv()
 
 logger = logging.getLogger("cineml.tmdb")
+
+# Default TMDB credentials for CineML project
+DEFAULT_TMDB_API_KEY = "3f6e56d3b28581d3bf040515a6c2274f"
+DEFAULT_TMDB_ACCESS_TOKEN = (
+    "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIzZjZlNTZkM2IyODU4MWQzYmYwNDA1MTVhNmMyMjc0ZiIsIm5iZiI6MTc5MjMyOTM1My43MDEsInN1YiI6IjZhZDRjNjg5YjlkNjNlMzU4NTNkYWQ1OCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.XGldjGpNo1t5eurqYHjZ8RlVSAgVz7oiU9qKygXNbVQ"
+)
 
 # Known placeholder values that should not trigger network calls
 PLACEHOLDER_KEYS = {
@@ -96,11 +104,28 @@ class TMDBService:
         # In-memory cache: movie_id -> metadata dictionary
         self._cache: Dict[int, Optional[Dict[str, Any]]] = {}
 
+    def get_api_key(self) -> str:
+        """Resolve API key from environment, instance attribute, or default."""
+        env_key = os.getenv("TMDB_API_KEY")
+        if env_key is not None:
+            return env_key.strip().strip('"').strip("'")
+        if self.api_key:
+            return str(self.api_key).strip().strip('"').strip("'")
+        return DEFAULT_TMDB_API_KEY
+
+    def get_access_token(self) -> str:
+        """Resolve Bearer access token from environment, instance attribute, or default."""
+        env_token = os.getenv("TMDB_ACCESS_TOKEN")
+        if env_token is not None:
+            return env_token.strip().strip('"').strip("'")
+        if self.access_token:
+            return str(self.access_token).strip().strip('"').strip("'")
+        return DEFAULT_TMDB_ACCESS_TOKEN
+
     def is_configured(self) -> bool:
         """Check if a real non-placeholder TMDB credential is provided."""
-        # Refresh from env in case it was updated dynamically
-        current_key = (os.getenv("TMDB_API_KEY") or self.api_key or "").strip()
-        current_token = (os.getenv("TMDB_ACCESS_TOKEN") or self.access_token or "").strip()
+        current_key = self.get_api_key()
+        current_token = self.get_access_token()
 
         has_valid_key = current_key and current_key.lower() not in PLACEHOLDER_KEYS
         has_valid_token = current_token and current_token.lower() not in PLACEHOLDER_KEYS
@@ -143,8 +168,8 @@ class TMDBService:
             return fallback_res
 
         # Prepare request
-        current_key = (os.getenv("TMDB_API_KEY") or self.api_key or "").strip()
-        current_token = (os.getenv("TMDB_ACCESS_TOKEN") or self.access_token or "").strip()
+        current_key = self.get_api_key()
+        current_token = self.get_access_token()
 
         url = f"{self.TMDB_BASE_URL}/movie/{tmdb_id}"
         headers = {"Accept": "application/json"}
@@ -203,7 +228,13 @@ class TMDBService:
         details = self.get_movie_details(tmdb_id, fallback_title=title)
 
         enriched = dict(movie)
-        enriched["poster_url"] = details.get("poster_url")
+        if details.get("poster_url"):
+            # Prefer TMDB high-res poster; if TMDB fell back to SVG, keep original poster if valid
+            if "image.tmdb.org" in str(details["poster_url"]):
+                enriched["poster_url"] = details["poster_url"]
+            elif not enriched.get("poster_url"):
+                enriched["poster_url"] = details["poster_url"]
+
         if details.get("release_date"):
             enriched["release_date"] = details["release_date"]
         if details.get("genres") and not enriched.get("genres"):

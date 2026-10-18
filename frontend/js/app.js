@@ -114,11 +114,14 @@ async function initApiStatus() {
     if (data.status === 'ok') {
       elements.statusDot.className = 'status-indicator ready';
       const count = data.mongodb_movies_count || data.local_movies_count || 0;
-      if (data.mongodb_connected) {
-        elements.statusText.textContent = `MongoDB Atlas Ready (${Number(count).toLocaleString()} movies)`;
-      } else {
-        elements.statusText.textContent = `Local ML Engine Ready (${Number(count).toLocaleString()} movies)`;
+      let statusLabel = data.mongodb_connected
+        ? `MongoDB Atlas Ready (${Number(count).toLocaleString()} movies)`
+        : `Local ML Engine Ready (${Number(count).toLocaleString()} movies)`;
+
+      if (data.tmdb_configured) {
+        statusLabel += ' • TMDB Active';
       }
+      elements.statusText.textContent = statusLabel;
       hideNotification();
     }
   } catch (err) {
