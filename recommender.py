@@ -82,8 +82,8 @@ class MovieRecommender:
         movie_id = int(row["id"])
         title = str(row["title"])
 
-        # Format overview safely (in movies.pkl, overview is stored as token list)
-        overview_raw = row["overview"]
+        # Format overview safely
+        overview_raw = row["overview"] if "overview" in row else ""
         if isinstance(overview_raw, list):
             overview = " ".join(str(w) for w in overview_raw)
         elif pd.isna(overview_raw):
@@ -92,7 +92,7 @@ class MovieRecommender:
             overview = str(overview_raw)
 
         # Format genres
-        genres_raw = row["genres"]
+        genres_raw = row["genres"] if "genres" in row else []
         genres: List[str] = []
         if isinstance(genres_raw, list):
             genres = [str(g) for g in genres_raw]
@@ -174,7 +174,9 @@ class MovieRecommender:
         clamped_limit = min(max(1, limit), 50)
 
         # Retrieve neighbor indices from matrix. Row index 0 is self, 1.. are neighbors
-        neighbor_indices = self.all_neighbors[row_idx][1 : clamped_limit + 1]
+        available_neighbors = len(self.all_neighbors[row_idx]) - 1
+        actual_limit = min(clamped_limit, available_neighbors)
+        neighbor_indices = self.all_neighbors[row_idx][1 : actual_limit + 1]
 
         selected_movie = self._format_movie_metadata(row_idx)
         recommendations = [self._format_movie_metadata(int(idx)) for idx in neighbor_indices]
