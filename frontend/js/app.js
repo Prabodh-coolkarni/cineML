@@ -302,7 +302,7 @@ function renderMoviesGrid(movies) {
 
     card.innerHTML = `
       <div class="movie-card-poster-wrapper">
-        <img class="movie-card-poster" src="${posterSrc}" alt="${escapeHtml(movie.title)}" loading="lazy" />
+        <img class="movie-card-poster" src="${posterSrc}" alt="${escapeHtml(movie.title)}" loading="lazy" onerror="this.onerror=null; this.src='https://via.placeholder.com/300x450/141923/e50914?text=${encodeURIComponent(movie.title)}';" />
         <span class="movie-rating-badge">${ratingDisplay}</span>
       </div>
       <div class="movie-card-body">
@@ -364,7 +364,7 @@ async function openMovieDetails(movieId) {
         const recRating = rec.vote_average ? `⭐ ${Number(rec.vote_average).toFixed(1)}` : '';
 
         item.innerHTML = `
-          <img class="rec-item-poster" src="${posterUrl}" alt="${escapeHtml(rec.title)}" loading="lazy" />
+          <img class="rec-item-poster" src="${posterUrl}" alt="${escapeHtml(rec.title)}" loading="lazy" onerror="this.onerror=null; this.src='https://via.placeholder.com/150x225/141923/e50914?text=${encodeURIComponent(rec.title)}';" />
           <div class="rec-item-info">
             <h4 class="rec-item-title">${escapeHtml(rec.title)}</h4>
             <span class="rec-item-rating">${recRating}</span>
