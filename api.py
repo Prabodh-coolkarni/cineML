@@ -3,7 +3,8 @@ import logging
 from typing import Optional, List, Dict, Any
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query, Body
+from fastapi import FastAPI, HTTPException, Query, Body, Request
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -55,20 +56,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS Configuration
-origins_env = os.getenv(
-    "ALLOWED_ORIGINS",
-    "http://127.0.0.1:5500,http://localhost:5500,http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:3000,http://localhost:3000"
-)
-allowed_origins = [orig.strip() for orig in origins_env.split(",") if orig.strip()]
-
+# CORS Configuration - permit local dev, Render, Vercel and file:// access
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount Frontend Static Assets
+frontend_dir = os.path.join(os.path.dirname(__file__), "frontend")
+if os.path.isdir(frontend_dir):
+    css_dir = os.path.join(frontend_dir, "css")
+    js_dir = os.path.join(frontend_dir, "js")
+    if os.path.isdir(css_dir):
+        app.mount("/css", StaticFiles(directory=css_dir), name="css")
+    if os.path.isdir(js_dir):
+        app.mount("/js", StaticFiles(directory=js_dir), name="js")
 
 
 # Pydantic schemas for structured JSON responses
@@ -214,10 +219,39 @@ def format_mongo_movie(doc: Dict[str, Any]) -> Dict[str, Any]:
 
 # ---------------- API ENDPOINTS ----------------
 
+@app.get("/health", summary="API Health Check")
+def get_health_json():
+    """Returns JSON diagnostics about the ML model and MongoDB Atlas connection."""
+    return health_check()
+
+
+@app.get("/app", summary="CineML Web Application")
+def get_web_app():
+    """Serves the CineML frontend application."""
+    index_path = os.path.join(os.path.dirname(__file__), "frontend", "index.html")
+    if os.path.exists(index_path):
+        return FileResponse(index_path)
+    return {"message": "Frontend index.html not found"}
+
+
 @app.get("/", summary="API Health & Status")
+def root_endpoint(request: Request):
+    """
+    Root endpoint.
+    If accessed via a browser expecting HTML, serves the CineML web UI.
+    If accessed programmatically, returns JSON diagnostics.
+    """
+    accept = request.headers.get("accept", "")
+    index_path = os.path.join(os.path.dirname(__file__), "frontend", "index.html")
+    if "text/html" in accept and not accept.startswith("*/*") and os.path.exists(index_path):
+        return FileResponse(index_path)
+
+    return health_check()
+
+
 def health_check():
     """
-    Health check endpoint.
+    Health check payload.
     Reports status of ML engine, TMDB configuration, and MongoDB Atlas connection.
     """
     mongo_ready = is_mongodb_ready()

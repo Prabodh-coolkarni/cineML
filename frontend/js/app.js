@@ -4,9 +4,21 @@
  * and ML Nearest Neighbors 'You Might Also Like' recommendations.
  */
 
-const API_BASE = (window.location.port === '8000') 
-  ? '' 
-  : 'http://127.0.0.1:8000';
+// Dynamic API Base URL
+// When loaded on Render or direct FastAPI server: uses relative paths ('')
+// When loaded via local development servers (e.g., Live Server port 5500 or file://):
+// tries local port 8000 first, and automatically falls back to deployed Render API!
+const RENDER_API_FALLBACK = 'https://cineml-movie-recommender.onrender.com';
+let API_BASE = '';
+
+if (
+  window.location.protocol === 'file:' || 
+  window.location.port === '5500' || 
+  window.location.port === '3000' || 
+  window.location.port === '5173'
+) {
+  API_BASE = 'http://127.0.0.1:8000';
+}
 
 // Application State
 const state = {
@@ -61,8 +73,8 @@ const elements = {
 
 // ---------------- Initialization ----------------
 
-document.addEventListener('DOMContentLoaded', () => {
-  initApiStatus();
+document.addEventListener('DOMContentLoaded', async () => {
+  await initApiStatus();
   initGenres();
   attachEventListeners();
   // Automatically load initial recommendations based on default genres
@@ -73,23 +85,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function initApiStatus() {
   try {
-    const res = await fetch(`${API_BASE}/`, { method: 'GET' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    let res = null;
+    let endpoint = API_BASE ? `${API_BASE}/health` : '/health';
+
+    try {
+      res = await fetch(endpoint, { method: 'GET' });
+      if (!res.ok) {
+        res = await fetch(API_BASE ? `${API_BASE}/` : '/', { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      }
+    } catch (primaryErr) {
+      // If local dev server is offline, auto-connect to live Render backend
+      if (API_BASE && API_BASE !== RENDER_API_FALLBACK) {
+        console.warn(`Local API at ${API_BASE} not reachable. Auto-connecting to live Render backend at ${RENDER_API_FALLBACK}...`);
+        API_BASE = RENDER_API_FALLBACK;
+        res = await fetch(`${API_BASE}/health`, { method: 'GET' });
+        if (!res.ok) {
+          res = await fetch(`${API_BASE}/`, { method: 'GET' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        }
+      } else {
+        throw primaryErr;
+      }
+    }
+
     const data = await res.json();
 
     if (data.status === 'ok') {
       elements.statusDot.className = 'status-indicator ready';
+      const count = data.mongodb_movies_count || data.local_movies_count || 0;
       if (data.mongodb_connected) {
-        elements.statusText.textContent = `MongoDB Atlas Ready (${Number(data.mongodb_movies_count || data.local_movies_count).toLocaleString()} movies)`;
+        elements.statusText.textContent = `MongoDB Atlas Ready (${Number(count).toLocaleString()} movies)`;
       } else {
-        elements.statusText.textContent = `Local ML Engine Ready (${Number(data.local_movies_count).toLocaleString()} movies)`;
+        elements.statusText.textContent = `Local ML Engine Ready (${Number(count).toLocaleString()} movies)`;
       }
       hideNotification();
     }
   } catch (err) {
     elements.statusDot.className = 'status-indicator error';
     elements.statusText.textContent = 'Backend Offline';
-    showNotification('Backend Offline: Please run the server using: py -m uvicorn api:app --reload', 'error');
+    showNotification('Backend Offline: Could not reach CineML API. If running locally, start server with: py -m uvicorn api:app --reload', 'error');
   }
 }
 
