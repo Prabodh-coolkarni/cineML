@@ -112,6 +112,30 @@ def get_movies_collection() -> Optional[Collection]:
     return db["movies"]
 
 
+def get_users_collection() -> Optional[Collection]:
+    """Retrieve users collection handle."""
+    db = get_database()
+    if db is None:
+        return None
+    return db["cineml_users"]
+
+
+def get_likes_collection() -> Optional[Collection]:
+    """Retrieve movie likes collection handle."""
+    db = get_database()
+    if db is None:
+        return None
+    return db["cineml_likes"]
+
+
+def get_feedback_collection() -> Optional[Collection]:
+    """Retrieve movie feedback/reviews collection handle."""
+    db = get_database()
+    if db is None:
+        return None
+    return db["cineml_feedback"]
+
+
 def is_mongodb_ready() -> bool:
     """Check if MongoDB Atlas is connected and accessible."""
     global _client, _last_error

@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <!-- Background Ambient Glow -->
@@ -30,8 +32,27 @@
         <a href="#preference-section" class="nav-link">Preferences</a>
         <a href="#search-section" class="nav-link">Title Search</a>
         <a href="#recommendations-section" class="nav-link">Recommendations</a>
-        <a href="#about-section" class="nav-link">ML Architecture</a>
+        <button type="button" class="nav-watchlist-tab" id="nav-watchlist-btn" title="View your saved watchlist">
+          <span class="nav-watchlist-icon">🔖</span>
+          <span class="nav-watchlist-text">Watchlist</span>
+          <span class="nav-watchlist-badge" id="nav-watchlist-count">0</span>
+        </button>
       </nav>
+
+      <!-- Auth Controls (Google Sign-In & User Profile) -->
+      <div class="nav-auth-container" id="nav-auth-container">
+        <!-- Logged Out State -->
+        <div id="auth-logged-out" class="auth-box">
+          <div id="g_id_signin_btn" class="google-signin-wrapper"></div>
+        </div>
+
+        <!-- Logged In State -->
+        <div id="auth-logged-in" class="auth-box hidden">
+          <img id="user-avatar" class="user-avatar" src="" alt="User Avatar" />
+          <span id="user-display-name" class="user-name">User</span>
+          <button type="button" class="btn-signout" id="btn-signout" title="Sign out">Sign Out</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -139,6 +160,13 @@
     <section class="recommendations-section" id="recommendations-section">
       <div class="section-header">
         <div>
+          <div class="view-tabs">
+            <button type="button" class="view-tab active" id="tab-recommendations">✨ Recommendations</button>
+            <button type="button" class="view-tab" id="tab-watchlist" title="View your saved watchlist">
+              <span>🔖 My Watchlist</span>
+              <span class="view-tab-badge" id="view-watchlist-count">0</span>
+            </button>
+          </div>
           <h2 class="section-title" id="results-heading">Recommended Movies</h2>
           <p class="section-description" id="recommendations-subtitle">
             Click on any movie to view its detailed synopsis and get personalized <em>"You Might Also Like"</em> suggestions.
@@ -220,6 +248,58 @@
           </div>
           <div class="modal-genres" id="modal-genres"></div>
           <p class="modal-overview" id="modal-overview">Movie overview synopsis...</p>
+          
+          <!-- Movie Modal Action Buttons (Watchlist & Like) -->
+          <div class="modal-actions-row">
+            <button type="button" class="modal-btn-action" id="modal-watchlist-btn">
+              <span class="btn-icon">🔖</span>
+              <span class="btn-label" id="modal-watchlist-label">Add to Watchlist</span>
+            </button>
+            <button type="button" class="modal-btn-action" id="modal-like-btn">
+              <span class="btn-icon">🤍</span>
+              <span class="btn-label" id="modal-like-label">0 Likes</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feedback / Community Reviews Section -->
+      <div class="modal-feedback-section">
+        <div class="feedback-header">
+          <h3 class="feedback-title">
+            <span>💬</span> Audience Reviews & Feedback
+          </h3>
+          <span class="feedback-count" id="feedback-count-label">0 reviews</span>
+        </div>
+
+        <!-- Feedback Post Form -->
+        <form class="feedback-form" id="movie-feedback-form">
+          <div class="feedback-rating-picker">
+            <span class="rating-picker-label">Your Rating:</span>
+            <div class="rating-stars" id="feedback-star-picker">
+              <!-- Star buttons 1 to 10 generated via JS -->
+            </div>
+            <span class="rating-value-badge" id="rating-value-badge">⭐ 10 / 10</span>
+          </div>
+          <textarea 
+            class="feedback-textarea" 
+            id="feedback-comment-input" 
+            placeholder="Write your review or thoughts about this movie..."
+            rows="2" 
+            maxlength="1000"
+            required
+          ></textarea>
+          <div class="feedback-form-footer">
+            <span class="feedback-auth-hint" id="feedback-auth-hint"></span>
+            <button type="submit" class="btn-submit-feedback" id="btn-submit-feedback">
+              Post Review
+            </button>
+          </div>
+        </form>
+
+        <!-- List of existing reviews -->
+        <div class="feedback-list" id="modal-feedback-list">
+          <!-- Populated dynamically via JS -->
         </div>
       </div>
 

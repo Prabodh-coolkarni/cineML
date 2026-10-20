@@ -3,7 +3,7 @@ import logging
 from typing import Optional, List, Dict, Any
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query, Body, Request
+from fastapi import FastAPI, HTTPException, Query, Body, Request, Depends, Header
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -14,9 +14,23 @@ from recommender import recommender_engine
 from tmdb_service import tmdb_service
 from database import (
     get_movies_collection,
+    get_users_collection,
     is_mongodb_ready,
     is_mongodb_configured,
     get_last_db_error,
+)
+from auth_service import (
+    get_google_client_id,
+    create_access_token,
+    verify_access_token,
+    verify_google_credential,
+    get_or_create_user,
+    toggle_user_watchlist,
+    get_user_watchlist_ids,
+    toggle_movie_like,
+    get_movie_likes_info,
+    add_movie_feedback,
+    get_movie_feedback,
 )
 
 # Load environment configuration
@@ -102,6 +116,27 @@ class RecommendationResponse(BaseModel):
 
 class MovieDetailResponse(MovieItem):
     you_might_also_like: List[MovieItem] = []
+    total_likes: Optional[int] = 0
+    user_liked: Optional[bool] = False
+    feedbacks: Optional[List[Dict[str, Any]]] = []
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str = Field(..., description="Google OAuth ID Token JWT")
+
+
+class DevLoginRequest(BaseModel):
+    email: Optional[str] = Field("dev.tester@cineml.local", description="Test user email")
+    name: Optional[str] = Field("Dev Tester", description="Test user display name")
+
+
+class WatchlistToggleRequest(BaseModel):
+    movie_id: int = Field(..., description="Movie ID to add or remove from watchlist")
+
+
+class FeedbackCreateRequest(BaseModel):
+    rating: float = Field(5.0, ge=1.0, le=10.0, description="Rating from 1 to 10")
+    comment: str = Field(..., min_length=1, max_length=1000, description="Feedback or review text")
 
 
 class PreferenceRequest(BaseModel):
@@ -391,12 +426,13 @@ def get_recommendations(
 @app.get("/movie/{movie_id}", response_model=MovieDetailResponse, summary="Get Movie Details & 'You Might Also Like'")
 def get_movie_details(
     movie_id: int,
-    recs_limit: int = 8
+    recs_limit: int = 8,
+    authorization: Optional[str] = Header(None)
 ):
     """
     Fetches a clicked movie's detailed data from MongoDB Atlas.
     Computes and returns the e-commerce style 'You Might Also Like' similar movies
-    using the ML Nearest Neighbors cosine similarity model.
+    using the ML Nearest Neighbors cosine similarity model, along with likes and reviews.
     """
     limit_val = recs_limit if isinstance(recs_limit, int) else 8
     if not recommender_engine.is_loaded:
@@ -470,9 +506,19 @@ def get_movie_details(
         except Exception:
             pass
 
+    # 3. Retrieve likes and feedback
+    user = get_current_user_optional(authorization)
+    user_email = user.get("email") if user else None
+    likes_info = get_movie_likes_info(movie_id, user_email)
+    feedbacks = get_movie_feedback(movie_id, limit=10)
+
     response_dict = dict(movie_data)
     response_dict["you_might_also_like"] = similar_movies
+    response_dict["total_likes"] = likes_info.get("total_likes", 0)
+    response_dict["user_liked"] = likes_info.get("user_liked", False)
+    response_dict["feedbacks"] = feedbacks
     return MovieDetailResponse(**response_dict)
+
 
 
 @app.get("/movies", response_model=MovieSearchResponse, summary="Search Movies by Title")
@@ -495,6 +541,195 @@ def search_movies(
         count=len(enriched_results),
         results=enriched_results
     )
+
+
+# ---------------- AUTH & USER INTERACTION ENDPOINTS ----------------
+
+def get_current_user_optional(authorization: Optional[str] = Header(None)) -> Optional[Dict[str, Any]]:
+    """Optional user extractor from Bearer token."""
+    if not authorization:
+        return None
+    return verify_access_token(authorization)
+
+
+def get_current_user_required(authorization: Optional[str] = Header(None)) -> Dict[str, Any]:
+    """Required user extractor from Bearer token."""
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Authentication token required. Please sign in.")
+    user = verify_access_token(authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid or expired session token. Please sign in again.")
+    return user
+
+
+@app.get("/auth/config", summary="Get Public Auth Configuration")
+def get_auth_config():
+    """Returns Google Client ID for frontend Google Identity Services initialization."""
+    return {
+        "google_client_id": get_google_client_id()
+    }
+
+
+@app.post("/auth/google", summary="Authenticate with Google OAuth ID Token")
+def auth_google(req: GoogleAuthRequest):
+    """Verifies Google ID token, saves user in MongoDB Atlas, and returns session JWT."""
+    user_info = verify_google_credential(req.credential)
+    if not user_info:
+        raise HTTPException(status_code=400, detail="Invalid Google OAuth credential token.")
+
+    user = get_or_create_user(user_info)
+    token = create_access_token({
+        "email": user["email"],
+        "name": user["name"],
+        "picture": user.get("picture", "")
+    })
+    return {
+        "token": token,
+        "user": {
+            "email": user["email"],
+            "name": user["name"],
+            "picture": user.get("picture", ""),
+            "watchlist": user.get("watchlist", [])
+        }
+    }
+
+
+@app.post("/auth/dev-login", summary="Quick Development / Test Login")
+def dev_login(req: DevLoginRequest = Body(default=DevLoginRequest())):
+    """Fast login for local testing without requiring Google popup."""
+    email = (req.email or "dev.tester@cineml.local").strip().lower()
+    name = (req.name or "Dev Tester").strip()
+    user_info = {
+        "email": email,
+        "name": name,
+        "picture": f"https://api.dicebear.com/7.x/bottts/svg?seed={email}",
+    }
+    user = get_or_create_user(user_info)
+    token = create_access_token({
+        "email": user["email"],
+        "name": user["name"],
+        "picture": user.get("picture", "")
+    })
+    return {
+        "token": token,
+        "user": {
+            "email": user["email"],
+            "name": user["name"],
+            "picture": user.get("picture", ""),
+            "watchlist": user.get("watchlist", [])
+        }
+    }
+
+
+@app.get("/auth/me", summary="Get Current Logged-in User Profile")
+def get_me(user: Dict[str, Any] = Depends(get_current_user_required)):
+    """Returns current user details and active watchlist from MongoDB."""
+    col = get_users_collection()
+    user_doc = None
+    if col is not None and is_mongodb_ready():
+        user_doc = col.find_one({"email": user["email"]})
+    watchlist = user_doc.get("watchlist", []) if user_doc else []
+    return {
+        "user": {
+            "email": user["email"],
+            "name": user.get("name", "User"),
+            "picture": user.get("picture", ""),
+            "watchlist": watchlist
+        }
+    }
+
+
+@app.post("/user/watchlist/toggle", summary="Toggle Movie in User Watchlist")
+def toggle_watchlist(
+    req: WatchlistToggleRequest,
+    user: Dict[str, Any] = Depends(get_current_user_required)
+):
+    """Add or remove movie from user's watchlist in MongoDB."""
+    res = toggle_user_watchlist(user["email"], req.movie_id)
+    return res
+
+
+@app.get("/user/watchlist", summary="Get User Watchlist with Movie Details")
+def get_watchlist(user: Dict[str, Any] = Depends(get_current_user_required)):
+    """Fetches full movie cards for all movies in user's personal watchlist."""
+    movie_ids = get_user_watchlist_ids(user["email"])
+    movies = []
+    col = get_movies_collection()
+
+    for mid in movie_ids:
+        doc = None
+        if col is not None and is_mongodb_ready():
+            try:
+                doc = col.find_one({"$or": [{"movie_id": mid}, {"imdb.id": mid}, {"tmdb_id": mid}]})
+            except Exception:
+                pass
+        if doc:
+            movies.append(format_mongo_movie(doc))
+        else:
+            local_match = recommender_engine.get_movie_by_id(mid)
+            if local_match:
+                movies.append(tmdb_service.enrich_movie(local_match))
+            else:
+                details = tmdb_service.get_movie_details(mid, fallback_title="Saved Movie")
+                movies.append({
+                    "movie_id": mid,
+                    "tmdb_id": mid,
+                    "title": "Saved Movie",
+                    "overview": "Saved in your personal watchlist.",
+                    "genres": details.get("genres", []),
+                    "poster_url": details.get("poster_url"),
+                    "vote_average": details.get("vote_average"),
+                    "release_date": details.get("release_date")
+                })
+
+    return {
+        "count": len(movies),
+        "movies": movies
+    }
+
+
+@app.post("/movie/{movie_id}/like", summary="Toggle Like for a Movie")
+def like_movie(
+    movie_id: int,
+    user: Dict[str, Any] = Depends(get_current_user_required)
+):
+    """Toggle user like for a movie and return updated total like count."""
+    res = toggle_movie_like(user["email"], movie_id)
+    return res
+
+
+@app.get("/movie/{movie_id}/likes", summary="Get Total Likes and User Like Status")
+def get_likes(
+    movie_id: int,
+    user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+):
+    """Get total likes count and whether current user liked the movie."""
+    user_email = user.get("email") if user else None
+    return get_movie_likes_info(movie_id, user_email)
+
+
+@app.post("/movie/{movie_id}/feedback", summary="Add User Feedback / Review for a Movie")
+def post_feedback(
+    movie_id: int,
+    req: FeedbackCreateRequest,
+    user: Dict[str, Any] = Depends(get_current_user_required)
+):
+    """Post a star rating and comment for a movie, stored in MongoDB Atlas."""
+    feedback = add_movie_feedback(movie_id, user, req.rating, req.comment)
+    return {
+        "status": "ok",
+        "feedback": feedback
+    }
+
+
+@app.get("/movie/{movie_id}/feedback", summary="Get Feedback / Reviews for a Movie")
+def get_feedback(movie_id: int, limit: int = Query(25, ge=1, le=100)):
+    """Fetch user reviews and ratings for a movie, ordered newest first."""
+    feedbacks = get_movie_feedback(movie_id, limit=limit)
+    return {
+        "count": len(feedbacks),
+        "feedbacks": feedbacks
+    }
 
 
 # Serve frontend static files if directory exists
