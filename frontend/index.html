@@ -1,17 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="CineML — Intelligent Movie Recommendation System powered by MongoDB Atlas & Machine Learning.">
+  <meta name="description"
+    content="CineML — Intelligent Movie Recommendation System powered by MongoDB Atlas & Machine Learning.">
   <title>CineML — Movie Recommender & Discovery</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <!-- Google Identity Services -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
+
 <body>
   <!-- Background Ambient Glow -->
   <div class="ambient-glow glow-1"></div>
@@ -121,17 +126,12 @@
           <div class="search-input-group">
             <label for="movie-search-input" class="visually-hidden">Search for a movie by title</label>
             <span class="search-icon">🔍</span>
-            <input 
-              type="text" 
-              id="movie-search-input" 
-              class="search-input" 
+            <input type="text" id="movie-search-input" class="search-input"
               placeholder="Or search directly by title (e.g. Inception, Interstellar, The Dark Knight)..."
-              autocomplete="off"
-              aria-autocomplete="list"
-              aria-controls="search-suggestions-dropdown"
-              aria-expanded="false"
-            />
-            <button type="button" id="clear-search-btn" class="clear-btn" aria-label="Clear search input" hidden>&times;</button>
+              autocomplete="off" aria-autocomplete="list" aria-controls="search-suggestions-dropdown"
+              aria-expanded="false" />
+            <button type="button" id="clear-search-btn" class="clear-btn" aria-label="Clear search input"
+              hidden>&times;</button>
           </div>
 
           <button type="button" id="get-recommendations-btn" class="btn btn-secondary" disabled>
@@ -149,7 +149,8 @@
     <div id="notification-banner" class="notification-banner" role="alert" hidden>
       <span class="notification-icon" id="notification-icon">⚠️</span>
       <span class="notification-message" id="notification-message"></span>
-      <button type="button" class="notification-close" id="notification-close" aria-label="Dismiss message">&times;</button>
+      <button type="button" class="notification-close" id="notification-close"
+        aria-label="Dismiss message">&times;</button>
     </div>
 
     <!-- Recommendation / Catalog Results Section -->
@@ -165,7 +166,8 @@
           </div>
           <h2 class="section-title" id="results-heading">Recommended Movies</h2>
           <p class="section-description" id="recommendations-subtitle">
-            Click on any movie to view its detailed synopsis and get personalized <em>"You Might Also Like"</em> suggestions.
+            Click on any movie to view its detailed synopsis and get personalized <em>"You Might Also Like"</em>
+            suggestions.
           </p>
         </div>
         <div class="results-count-badge" id="results-count-badge" hidden>
@@ -176,7 +178,7 @@
       <!-- Loading State Indicator -->
       <div id="loading-spinner-container" class="loading-container" hidden>
         <div class="spinner"></div>
-        <p class="loading-text">Loading movies</p>
+        <p class="loading-text">Loading movies from MongoDB Atlas & computing similarity vectors...</p>
       </div>
 
       <!-- Movies Grid -->
@@ -197,29 +199,34 @@
       <div class="about-card">
         <h2 class="about-title">How CineML Works</h2>
         <p class="about-summary">
-          CineML couples a scalable MongoDB Atlas database with an offline Machine Learning pipeline to deliver fast, privacy-preserving recommendations without user tracking.
+          CineML couples a scalable MongoDB Atlas database with an offline Machine Learning pipeline to deliver fast,
+          privacy-preserving recommendations without user tracking.
         </p>
 
         <div class="features-grid">
           <div class="feature-item">
             <div class="feature-icon">🍃</div>
             <h3 class="feature-heading">MongoDB Atlas</h3>
-            <p class="feature-desc">Stores movie documents, genres, plot metadata, and poster URLs for flexible querying and instant retrieval.</p>
+            <p class="feature-desc">Stores movie documents, genres, plot metadata, and poster URLs for flexible querying
+              and instant retrieval.</p>
           </div>
           <div class="feature-item">
             <div class="feature-icon">🔤</div>
             <h3 class="feature-heading">TF-IDF Vectorization</h3>
-            <p class="feature-desc">Plot overviews, genres, and keywords are tokenized, stemmed, and converted into high-dimensional numerical vectors.</p>
+            <p class="feature-desc">Plot overviews, genres, and keywords are tokenized, stemmed, and converted into
+              high-dimensional numerical vectors.</p>
           </div>
           <div class="feature-item">
             <div class="feature-icon">📐</div>
             <h3 class="feature-heading">Cosine Distance</h3>
-            <p class="feature-desc">Evaluates the angular proximity between movie content vectors to measure narrative and thematic similarity.</p>
+            <p class="feature-desc">Evaluates the angular proximity between movie content vectors to measure narrative
+              and thematic similarity.</p>
           </div>
           <div class="feature-item">
             <div class="feature-icon">🛍️</div>
             <h3 class="feature-heading">"You Might Also Like"</h3>
-            <p class="feature-desc">E-commerce style nearest neighbor recommendations are dynamically loaded when viewing any film.</p>
+            <p class="feature-desc">E-commerce style nearest neighbor recommendations are dynamically loaded when
+              viewing any film.</p>
           </div>
         </div>
       </div>
@@ -227,10 +234,12 @@
   </main>
 
   <!-- Movie Detail Modal with "You Might Also Like" Bar -->
-  <div class="modal-overlay" id="movie-detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-movie-title">
+  <div class="modal-overlay" id="movie-detail-modal" role="dialog" aria-modal="true"
+    aria-labelledby="modal-movie-title">
     <div class="modal-container">
-      <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="Close details modal">&times;</button>
-      
+      <button type="button" class="modal-close-btn" id="modal-close-btn"
+        aria-label="Close details modal">&times;</button>
+
       <!-- Top Movie Hero Details -->
       <div class="modal-hero">
         <div class="modal-poster-wrap">
@@ -244,7 +253,7 @@
           </div>
           <div class="modal-genres" id="modal-genres"></div>
           <p class="modal-overview" id="modal-overview">Movie overview synopsis...</p>
-          
+
           <!-- Movie Modal Action Buttons (Watchlist & Like) -->
           <div class="modal-actions-row">
             <button type="button" class="modal-btn-action" id="modal-watchlist-btn">
@@ -277,14 +286,9 @@
             </div>
             <span class="rating-value-badge" id="rating-value-badge">⭐ 10 / 10</span>
           </div>
-          <textarea 
-            class="feedback-textarea" 
-            id="feedback-comment-input" 
-            placeholder="Write your review or thoughts about this movie..."
-            rows="2" 
-            maxlength="1000"
-            required
-          ></textarea>
+          <textarea class="feedback-textarea" id="feedback-comment-input"
+            placeholder="Write your review or thoughts about this movie..." rows="2" maxlength="1000"
+            required></textarea>
           <div class="feedback-form-footer">
             <span class="feedback-auth-hint" id="feedback-auth-hint"></span>
             <button type="submit" class="btn-submit-feedback" id="btn-submit-feedback">
@@ -342,4 +346,5 @@
 
   <script src="js/app.js"></script>
 </body>
+
 </html>
